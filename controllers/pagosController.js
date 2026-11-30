@@ -308,6 +308,13 @@ export const webhookBold = async (req, res) => {
     //   }
     // }
 
+    try {
+    console.log('WEBHOOK HIT', new Date().toISOString());
+    console.log('content-type:', req.headers['content-type']);
+    console.log('content-length:', req.headers['content-length']);
+    console.log('user-agent:', req.headers['user-agent']);
+    console.log('body:', JSON.stringify(req.body));
+
     const { type, data } = req.body || {};
 
     if (type !== 'SALE_APPROVED') {
