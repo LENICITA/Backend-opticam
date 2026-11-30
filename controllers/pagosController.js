@@ -295,20 +295,6 @@ export const callbackBold = async (req, res) => {
 // ========== WEBHOOK DE BOLD (NOTIFICACIÓN SERVIDOR-SERVIDOR) ==========
 export const webhookBold = async (req, res) => {
   try {
-    console.log('Webhook payload:', JSON.stringify(req.body));
-
-    // (Opcional) Verificación de firma — descomenta cuando estés en producción
-    // const signature = req.headers['x-bold-signature'];
-    // const secretKey = process.env.BOLD_SECRET_KEY;
-    // if (signature && secretKey) {
-    //   const rawBody = JSON.stringify(req.body);
-    //   if (!verificarFirmaBold(rawBody, signature, secretKey)) {
-    //     console.error('Webhook: firma inválida');
-    //     return res.status(200).json({ received: true });
-    //   }
-    // }
-
-    try {
     console.log('WEBHOOK HIT', new Date().toISOString());
     console.log('content-type:', req.headers['content-type']);
     console.log('content-length:', req.headers['content-length']);
@@ -318,6 +304,7 @@ export const webhookBold = async (req, res) => {
     const { type, data } = req.body || {};
 
     if (type !== 'SALE_APPROVED') {
+      console.log('Webhook ignorado, type =', type);
       return res.status(200).json({ received: true });
     }
 
