@@ -1,8 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import swaggerUi from 'swagger-ui-express';      
-import swaggerSpec from './config/swagger.js'; 
+import swaggerUi from 'swagger-ui-express';
+import swaggerSpec from './config/swagger.js';
 import userRoutes from './routes/userRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import inventarioRoutes from './routes/inventarioRoutes.js';
@@ -19,13 +19,15 @@ dotenv.config();
 
 const app = express();
 
-app.disable('x-powered-by'); 
+app.disable('x-powered-by');
 
-const PORT = process.env.PORT || 5000
-const HOST = process.env.HOST || 'localhost';
+// Detrás del proxy de Vercel: req.protocol devuelve 'https' y req.ip la IP real
+app.set('trust proxy', 1);
+
+const PORT = process.env.PORT || 5000;
 
 const corsOptions = {
-  origin: true,
+  origin: true, // TODO producción: limitar a tu frontend (https://frontend-opticam.vercel.app)
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -33,11 +35,24 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-// Middlewares
+// ⚠️ Webhook de Bold: parser propio. Debe ir ANTES del express.json() general.
+// - type: () => true  → parsea el body sin importar el Content-Type que envíe Bold
+// - verify            → guarda el body crudo (req.rawBody), necesario para validar la firma
+app.use(
+  '/api/pagos/webhook',
+  express.json({
+    type: () => true,
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    }
+  })
+);
+
+// Middlewares generales (saltan el webhook porque su body ya fue parseado)
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Documentación Swagger  
+// Documentación Swagger
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   customCss: '.swagger-ui .topbar { display: none }',
   customSiteTitle: 'Óptica Balamb API'
@@ -54,27 +69,27 @@ app.use('/api/pagos', pagosRoutes);
 app.use('/api/formulas', formulaRoutes);
 app.use('/api/pedidos', pedidoRoutes);
 app.use('/api/contacto', contactoRoutes);
+
 // Ruta de prueba
 app.get('/api/health', (req, res) => {
-    res.json({
-        status: 'OK',
-        message: 'Servidor funcionando correctamente',
-        timestamp: new Date().toISOString()
-    });
+  res.json({
+    status: 'OK',
+    message: 'Servidor funcionando correctamente',
+    timestamp: new Date().toISOString()
+  });
 });
 
-// Iniciar servidor
 export default app;
 
-// 2. Si estamos en local (no en Vercel), levantamos el servidor normal
+// Si estamos en local (no en Vercel), levantamos el servidor normal
 if (process.env.NODE_ENV !== 'production') {
-    app.listen(PORT, '0.0.0.0', async () => {
-        try {
-            await sequelize.authenticate();
-            console.log('Conexión a la base de datos establecida');
-            console.log(`Servidor corriendo en el puerto ${PORT}`);
-        } catch (error) {
-            console.error('Error al conectar a la base de datos:', error);
-        }
-    });
+  app.listen(PORT, '0.0.0.0', async () => {
+    try {
+      await sequelize.authenticate();
+      console.log('Conexión a la base de datos establecida');
+      console.log(`Servidor corriendo en el puerto ${PORT}`);
+    } catch (error) {
+      console.error('Error al conectar a la base de datos:', error);
+    }
+  });
 }
