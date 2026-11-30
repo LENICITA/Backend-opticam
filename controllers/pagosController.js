@@ -314,7 +314,7 @@ export const webhookBold = async (req, res) => {
       return res.status(200).json({ received: true });
     }
 
-    const reference = data?.reference;
+    const reference = data?.metadata?.reference;
     const paymentId = data?.payment_id || data?.id;
 
     if (!reference) {
