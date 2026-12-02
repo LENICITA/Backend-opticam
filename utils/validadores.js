@@ -69,6 +69,41 @@ const validarCamposOpcionales = ({ telefono, ciudad, email }) => {
   return { valido: true };
 };
 
+const validarFechaNacimiento = (fecha) => {
+  if (!fecha) {
+    return { valido: false, msg: 'La fecha de nacimiento es requerida' };
+  }
+
+  const fechaNac = new Date(fecha);
+  if (Number.isNaN(fechaNac.getTime())) {
+    return { valido: false, msg: 'La fecha de nacimiento no es válida' };
+  }
+
+  const hoy = new Date();
+
+  // No puede ser una fecha futura
+  if (fechaNac > hoy) {
+    return { valido: false, msg: 'La fecha de nacimiento no puede ser futura' };
+  }
+
+  // Calcular edad exacta (años cumplidos)
+  let edad = hoy.getFullYear() - fechaNac.getFullYear();
+  const mes = hoy.getMonth() - fechaNac.getMonth();
+  if (mes < 0 || (mes === 0 && hoy.getDate() < fechaNac.getDate())) {
+    edad--;
+  }
+
+  // Debe tener al menos 12 años
+  if (edad < 12) {
+    return {
+      valido: false,
+      msg: 'Debes tener al menos 12 años (nacidos en 2014 o antes)'
+    };
+  }
+
+  return { valido: true };
+};
+
 export {
   REGEX_TELEFONO,
   REGEX_CIUDAD,
@@ -78,5 +113,6 @@ export {
   validarEmail,
   validarDocumento,
   esSecuencia,
-  validarCamposOpcionales
+  validarCamposOpcionales,
+  validarFechaNacimiento
 };
