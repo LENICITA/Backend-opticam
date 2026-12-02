@@ -232,6 +232,26 @@ export const asignarPedido = async (req, res) => {
       return error400(res, 'Este pedido ya tiene una distribución activa');
     }
 
+        // VALIDAR LÍMITE DIARIO (máx. 20 asignaciones por usuario al día)
+    const MAX_DISTRIBUCIONES_DIA = 20;
+    const inicioDia = new Date();
+    inicioDia.setHours(0, 0, 0, 0);
+    const finDia = new Date();
+    finDia.setHours(23, 59, 59, 999);
+
+    const asignacionesHoy = await DistribucionModelo.contarAsignacionesDelDia(
+      usuarioAsignado,
+      inicioDia,
+      finDia
+    );
+
+    if (asignacionesHoy >= MAX_DISTRIBUCIONES_DIA) {
+      return error403(
+        res,
+        `${usuarioInfo.nombre_completo} ya alcanzó el límite de ${MAX_DISTRIBUCIONES_DIA} pedidos asignados hoy. No se le pueden asignar más hasta mañana.`
+      );
+    }
+
     // CREAR OBSERVACIONES PERSONALIZADAS
     let observacionesFinal = observaciones || null;
     
