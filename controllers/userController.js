@@ -12,7 +12,8 @@ import {
   validarCiudad,
   validarEmail,
   validarDocumento,
-  validarCamposOpcionales
+  validarCamposOpcionales,
+  validarFechaNacimiento,
 } from '../utils/validadores.js';
 import sequelize from "../config/database.js";
 import { generateToken } from "../utils/generadorToken.js";
@@ -38,6 +39,12 @@ const validarCamposRegistro = ({ nombre_completo, telefono, fecha_nacimiento, do
   if (contrasena.length < 8) {
     return { valido: false, mensaje: 'La contraseña debe tener al menos 8 caracteres' };
   }
+
+  const fechaValidacion = validarFechaNacimiento(fecha_nacimiento);
+  if (!fechaValidacion.valido) {
+    return { valido: false, mensaje: fechaValidacion.msg };
+  }
+    
   return { valido: true };
 };
 
@@ -386,6 +393,12 @@ export const actualizarRepartidor = async (req, res) => {
             return rollbackError(transaction, res, 400, 'Estado inválido. Debe ser: ACTIVO, INACTIVO o SUSPENDIDO');
         }
 
+        if (fecha_nacimiento) {
+            const fechaValidacion = validarFechaNacimiento(fecha_nacimiento);
+            if (!fechaValidacion.valido) {
+                return rollbackError(transaction, res, 400, fechaValidacion.msg);
+            }
+        }
 
  // Verificar documento duplicado
         if (documento) {
@@ -686,6 +699,13 @@ export const actualizarPerfil = async (req, res) => {
         const validacion = validarCamposOpcionales({ telefono, ciudad, email });
         if (!validacion.valido) {
             return errorSimple(res, 400, validacion.mensaje);
+        }
+
+        if (fecha_nacimiento) {
+            const fechaValidacion = validarFechaNacimiento(fecha_nacimiento);
+            if (!fechaValidacion.valido) {
+                return errorSimple(res, 400, fechaValidacion.msg);
+            }
         }
 
         // Verificar si el email ya existe en otro usuario
