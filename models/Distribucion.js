@@ -123,6 +123,9 @@ const DistribucionModelo = {
         id_usuario,
         fecha_asignacion: {
           [Op.between]: [inicioDia, finDia]
+        },
+        estado: {
+          [Op.ne]: 'CANCELADO'
         }
       }
     });
