@@ -7,7 +7,8 @@ import {
   validarCiudad,
   validarEmail,
   validarDocumento,
-  validarCamposOpcionales
+  validarCamposOpcionales,
+  validarFechaNacimiento,
 } from '../utils/validadores.js';
 import sequelize from "../config/database.js";
 import { generateToken } from "../utils/generadorToken.js";
@@ -142,10 +143,19 @@ export const register = async (req, res) => {
             }
         }
 
+     if (!fecha_nacimiento) {
+  return rollbackError(transaction, res, 400, 'La fecha de nacimiento es requerida');
+}
+
+const fechaValidacion = validarFechaNacimiento(fecha_nacimiento);
+if (!fechaValidacion.valido) {
+  return rollbackError(transaction, res, 400, fechaValidacion.msg);
+}
+
         const usuario = await Usuario.create({
             nombre_completo,
             telefono: telefono || '',
-            fecha_nacimiento: fecha_nacimiento || null,
+            fecha_nacimiento,
             documento: documento || null,
             ciudad: ciudad || '',
             direccion: direccion || '',
