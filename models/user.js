@@ -77,9 +77,24 @@ const Usuario = sequelize.define('Usuario', {
     validate: {
       notEmpty: { msg: "La fecha de nacimiento es requerida" },
       notNull:  { msg: "La fecha de nacimiento es requerida" },
-      isDate:   { msg: "La fecha de nacimiento no es válida" }
-    }
+      isDate:   { msg: "La fecha de nacimiento no es válida" },
+    esMayorDe12(value) {
+      if (!value) return;
+      const fechaNac = new Date(value);
+      const hoy = new Date();
+      let edad = hoy.getFullYear() - fechaNac.getFullYear();
+      const mes = hoy.getMonth() - fechaNac.getMonth();
+      if (mes < 0 || (mes === 0 && hoy.getDate() < fechaNac.getDate())) {
+        edad--;
+      }
+      if (edad < 12) {
+        throw new Error(
+          "Debes tener al menos 12 años (nacidos en 2014 o antes)"
+        );
+      }
+    },
   },
+},
   documento: {
     type: DataTypes.BIGINT(20),
     allowNull: false,
