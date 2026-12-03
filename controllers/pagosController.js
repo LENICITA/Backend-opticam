@@ -8,14 +8,13 @@ import { boldClient } from '../config/bold.js';
 
 const sanitizeLog = (value) => {
     if (value === undefined || value === null) return 'N/A';
-    return String(value).replace(/[\r\n]/g, ''); // Elimina saltos de línea
+    return String(value).replace(/[\r\n]/g, '');
 };
 
 const esDesarrollo = process.env.NODE_ENV === 'development' || process.env.BOLD_MODO === 'TEST';
 
 const BACKEND_PUBLIC_URL = process.env.BACKEND_PUBLIC_URL || 'https://tu_backend_vercel.app';
 
-// URL del frontend a la que Bold redirige al usuario tras pagar
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://frontend-opticam.vercel.app';
 
 const error400 = (res, message) => res.status(400).json({ success: false, message });
@@ -44,19 +43,11 @@ const validarMonto = (monto) => {
   return !Number.isNaN(num) && num > 0;
 };
 
-/**
- * Genera una referencia única para enviar a Bold
- * Ej: PEDIDO12_50_1700000000000
- */
 const generarExternalReference = (id_pedido, eleccion_pago) => {
   const limpio = String(eleccion_pago).replace('%', '');
   return `PEDIDO${id_pedido}_${limpio}_${Date.now()}`;
 };
 
-/**
- * Verifica la firma del Webhook de Bold
- * Bold envía x-bold-signature = HMAC-SHA256(secretKey, base64(rawBody))
- */
 const verificarFirmaBold = (rawBody, signature, secretKey) => {
   if (!signature || !secretKey) return false;
   try {
@@ -71,7 +62,6 @@ const verificarFirmaBold = (rawBody, signature, secretKey) => {
   }
 };
 
-// ========== OBTENER PAGOS POR PEDIDO ==========
 export const obtenerPagosPorPedido = async (req, res) => {
   try {
     const { pedidoId } = req.params;
@@ -94,7 +84,6 @@ export const obtenerPagosPorPedido = async (req, res) => {
   }
 };
 
-// ========== CREAR PAGO (CLIENTE) ==========
 export const crearPago = async (req, res) => {
   try {
     const { id_pedido, eleccion_pago, canal_pago = 'Bold', monto } = req.body;
@@ -130,7 +119,6 @@ export const crearPago = async (req, res) => {
       return error400(res, 'Este pedido ya está pagado completamente');
     }
 
-    // ===== LÓGICA PARA 50% =====
     if (eleccion_pago === '50%') {
       const totalPagado = await PagoModel.obtenerTotalPagado(id_pedido);
       const saldoRestante = pedido.total - totalPagado;
@@ -156,7 +144,6 @@ export const crearPago = async (req, res) => {
       }
     }
 
-    // ===== LÓGICA PARA 100% =====
     if (eleccion_pago === '100%') {
       const totalPagado = await PagoModel.obtenerTotalPagado(id_pedido);
       const saldoRestante = pedido.total - totalPagado;
@@ -178,9 +165,6 @@ export const crearPago = async (req, res) => {
 
     const externalReference = generarExternalReference(id_pedido, eleccion_pago);
 
-    // ==========================================
-    //  SIMULAR PAGO (solo desarrollo)
-    // ==========================================
     if (esDesarrollo) {
       const bold_link = `https://bold.co/demo/pago-${id_pedido}-${Date.now()}`;
       const payment_link = `LNK_DEMO_${Date.now()}`;
@@ -215,14 +199,9 @@ export const crearPago = async (req, res) => {
       });
     }
 
-    // ==========================================
-    // CONEXIÓN REAL CON BOLD
-    // ==========================================
     const valorIva = Math.round(monto * 0.19);
     const baseGravable = monto - valorIva;
-
-    // ✅ Redirigir al usuario al FRONTEND (no al backend)
-    // La confirmación real la hace el Webhook en /api/pagos/webhook
+      
     const callbackUrl = `${FRONTEND_URL}/mis-pedidos`;
 
     const boldResponse = await boldClient.post('/online/link/v1', {
@@ -269,9 +248,6 @@ export const crearPago = async (req, res) => {
   }
 };
 
-// ========== CALLBACK DE BOLD (RESPALDO / REDIRECCIÓN ANTIGUA) ==========
-// Ya no se usa como redirección del usuario (ahora va al frontend).
-// Se mantiene por si Bold decide llamarlo o si quieres usarlo como respaldo.
 export const callbackBold = async (req, res) => {
   try {
     const { bold_transaction_id, reference } = req.query;
@@ -289,7 +265,6 @@ export const callbackBold = async (req, res) => {
       }
     }
 
-    // Redirigir al frontend en lugar de mostrar HTML del backend
     return res.redirect(`${FRONTEND_URL}/mis-pedidos`);
   } catch (error) {
     console.error('Error en callback de Bold:', error);
@@ -297,7 +272,6 @@ export const callbackBold = async (req, res) => {
   }
 };
 
-// ========== WEBHOOK DE BOLD (NOTIFICACIÓN SERVIDOR-SERVIDOR) ==========
 export const webhookBold = async (req, res) => {
   try {
     console.log('WEBHOOK HIT', new Date().toISOString());
@@ -327,7 +301,6 @@ export const webhookBold = async (req, res) => {
       return res.status(200).json({ received: true });
     }
 
-    // Si ya está en un estado final, no tocar
     if (pago.estado === 'Confirmado' || pago.estado === 'Rechazado') {
       return res.status(200).json({ received: true });
     }
@@ -351,7 +324,6 @@ export const webhookBold = async (req, res) => {
   }
 };
 
-// ========== CONFIRMAR PAGO (MANUAL) ==========
 export const confirmarPago = async (req, res) => {
   try {
     const { id } = req.params;
@@ -382,7 +354,6 @@ export const confirmarPago = async (req, res) => {
   }
 };
 
-// ========== RECHAZAR PAGO ==========
 export const rechazarPago = async (req, res) => {
   try {
     const { id } = req.params;
@@ -409,7 +380,6 @@ export const rechazarPago = async (req, res) => {
   }
 };
 
-// ========== VERIFICAR SALDO DE PEDIDO ==========
 export const verificarSaldoPedido = async (req, res) => {
   try {
     const { pedidoId } = req.params;
