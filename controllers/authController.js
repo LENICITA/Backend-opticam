@@ -28,6 +28,14 @@ const verificarDocumentoDuplicado = async ({ documento, transaction = null }) =>
     return !!existente;
 };
 
+const normalizarUrl = (url) => {
+    let resultado = url;
+    while (resultado.endsWith('/')) {
+        resultado = resultado.slice(0, -1);
+    }
+    return resultado;
+};
+
 const INCLUDE_ROLES = {
     model: Role,
     as: 'roles',
@@ -300,7 +308,9 @@ const usuario = await Usuario.findOne({
             reset_token_expiry: resetTokenExpiry
         });
 
-        const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://frontend-opticam.vercel.app').replace(/\/+$/, '');
+        const FRONTEND_URL = normalizarUrl(
+            process.env.FRONTEND_URL || 'https://frontend-opticam.vercel.app'
+        );
         const resetLink = `${FRONTEND_URL}/restablecer-contrasena?token=${resetToken}`;
 
         // INTENTAR ENVIAR AL USUARIO PRIMERO
