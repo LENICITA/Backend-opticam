@@ -10,7 +10,7 @@ const esDesarrollo = process.env.NODE_ENV === 'development' || process.env.BOLD_
 
 const BACKEND_PUBLIC_URL = process.env.BACKEND_PUBLIC_URL || 'https://tu_backend_vercel.app';
 
-//  URL del frontend a la que Bold redirige al usuario tras pagar
+// ✅ URL del frontend a la que Bold redirige al usuario tras pagar
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://frontend-opticam.vercel.app';
 
 const error400 = (res, message) => res.status(400).json({ success: false, message });
@@ -216,9 +216,9 @@ export const crearPago = async (req, res) => {
     const valorIva = Math.round(monto * 0.19);
     const baseGravable = monto - valorIva;
 
-    // Redirigir al usuario al FRONTEND (no al backend)
+    // ✅ Redirigir al usuario al FRONTEND (no al backend)
     // La confirmación real la hace el Webhook en /api/pagos/webhook
-    const callbackUrl = `${BACKEND_PUBLIC_URL}/api/pagos/callback?reference=${externalReference}`;
+    const callbackUrl = `${FRONTEND_URL}/mis-pedidos`;
 
     const boldResponse = await boldClient.post('/online/link/v1', {
       amount_type: 'CLOSE',
@@ -267,57 +267,28 @@ export const crearPago = async (req, res) => {
 // ========== CALLBACK DE BOLD (RESPALDO / REDIRECCIÓN ANTIGUA) ==========
 // Ya no se usa como redirección del usuario (ahora va al frontend).
 // Se mantiene por si Bold decide llamarlo o si quieres usarlo como respaldo.
-// ========== CALLBACK DE BOLD ==========
 export const callbackBold = async (req, res) => {
   try {
-    const { reference, payment_link } = req.query;
-    let idPedido = '';
-    let pago = null;
+    const { bold_transaction_id, reference } = req.query;
 
-    // Buscamos el pago en la BD
+    const transaccionSegura = escaparHTML(bold_transaction_id || 'N/A');
+    const referenciaSegura = escaparHTML(reference || 'N/A');
+
     if (reference) {
-      pago = await PagoModel.obtenerPorExternalReference(reference);
-    }
-    if (!pago && payment_link) {
-      pago = await PagoModel.obtenerPorBoldReference(payment_link);
-    }
-
-    if (pago) {
-      idPedido = pago.id_pedido;
-
-      // Si el pago sigue pendiente, le preguntamos a Bold qué pasó
-      if (pago.estado === 'Pendiente' && pago.bold_reference) {
-        try {
-          const response = await boldClient.get(`/online/link/v1/${pago.bold_reference}`);
-          const estadoReal = response.data?.payload?.status || response.data?.status;
-
-          console.log(`Bold dice que el pago está: ${estadoReal}`);
-
-          // Si Bold dice que NO se pagó, lo rechazamos
-          if (estadoReal !== 'PAID' && estadoReal !== 'APPROVED') {
-            await PagoModel.rechazarPago(pago.id_pago);
-            console.log(`Pago ${pago.id_pago} RECHAZADO`);
-          } else {
-            await PagoModel.confirmarPago(pago.id_pago);
-            console.log(`Pago ${pago.id_pago} CONFIRMADO`);
-          }
-        } catch (error) {
-          // Si Bold falla, lo rechazamos por seguridad
-          await PagoModel.rechazarPago(pago.id_pago);
+      const pago = await PagoModel.obtenerPorExternalReference(reference);
+      if (pago && pago.estado !== 'Confirmado') {
+        if (bold_transaction_id && !pago.bold_payment_id) {
+          await pago.update({ bold_payment_id: bold_transaction_id });
         }
+        await PagoModel.confirmarPago(pago.id_pago);
       }
     }
 
-    // Devolvemos al usuario a la pantalla de pagos
-    const redirectUrl = idPedido 
-      ? `${FRONTEND_URL}/cliente/pagos/${idPedido}` 
-      : `${FRONTEND_URL}/cliente/mis-pedidos`;
-
-    return res.redirect(redirectUrl);
-
+    // Redirigir al frontend en lugar de mostrar HTML del backend
+    return res.redirect(`${FRONTEND_URL}/mis-pedidos`);
   } catch (error) {
-    console.error('Error en callback:', error);
-    return res.redirect(`${FRONTEND_URL}/cliente/mis-pedidos`);
+    console.error('Error en callback de Bold:', error);
+    return res.redirect(`${FRONTEND_URL}/`);
   }
 };
 
