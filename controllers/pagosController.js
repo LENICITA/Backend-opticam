@@ -6,11 +6,16 @@ import { escaparHTML } from '../utils/sanitizar.js';
 import sequelize from '../config/database.js';
 import { boldClient } from '../config/bold.js';
 
+const sanitizeLog = (value) => {
+    if (value === undefined || value === null) return 'N/A';
+    return String(value).replace(/[\r\n]/g, ''); // Elimina saltos de línea
+};
+
 const esDesarrollo = process.env.NODE_ENV === 'development' || process.env.BOLD_MODO === 'TEST';
 
 const BACKEND_PUBLIC_URL = process.env.BACKEND_PUBLIC_URL || 'https://tu_backend_vercel.app';
 
-// ✅ URL del frontend a la que Bold redirige al usuario tras pagar
+// URL del frontend a la que Bold redirige al usuario tras pagar
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://frontend-opticam.vercel.app';
 
 const error400 = (res, message) => res.status(400).json({ success: false, message });
@@ -296,15 +301,15 @@ export const callbackBold = async (req, res) => {
 export const webhookBold = async (req, res) => {
   try {
     console.log('WEBHOOK HIT', new Date().toISOString());
-    console.log('content-type:', req.headers['content-type']);
-    console.log('content-length:', req.headers['content-length']);
-    console.log('user-agent:', req.headers['user-agent']);
-    console.log('body:', JSON.stringify(req.body));
+    console.log('content-type:', sanitizeLog(req.headers['content-type']));
+    console.log('content-length:', sanitizeLog(req.headers['content-length']));
+    console.log('user-agent:', sanitizeLog(req.headers['user-agent']));
+    console.log('body:', sanitizeLog(JSON.stringify(req.body)));
 
     const { type, data } = req.body || {};
 
     if (type !== 'SALE_APPROVED') {
-      console.log('Webhook ignorado, type =', type);
+      console.log('Webhook ignorado, type =', sanitizeLog(type));
       return res.status(200).json({ received: true });
     }
 
@@ -320,7 +325,7 @@ export const webhookBold = async (req, res) => {
     if (!pago) pago = await PagoModel.obtenerPorBoldReference(reference);
 
     if (!pago) {
-      console.error(`Webhook: no se encontró pago para reference=${reference}`);
+      console.error(`Webhook: no se encontró pago para reference=${sanitizeLog(reference)}`);
       return res.status(200).json({ received: true });
     }
 
@@ -333,7 +338,7 @@ export const webhookBold = async (req, res) => {
     }
 
     await PagoModel.confirmarPago(pago.id_pago);
-    console.log(`Webhook: pago ${pago.id_pago} confirmado (reference=${reference})`);
+    console.log(`Webhook: pago ${pago.id_pago} confirmado (reference=${sanitizeLog(reference)})`);
 
     return res.status(200).json({ received: true });
   } catch (error) {
