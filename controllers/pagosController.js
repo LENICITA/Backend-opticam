@@ -267,37 +267,48 @@ export const crearPago = async (req, res) => {
 // ========== CALLBACK DE BOLD (RESPALDO / REDIRECCIÓN ANTIGUA) ==========
 // Ya no se usa como redirección del usuario (ahora va al frontend).
 // Se mantiene por si Bold decide llamarlo o si quieres usarlo como respaldo.
+// ========== CALLBACK DE BOLD ==========
 export const callbackBold = async (req, res) => {
   try {
-    const { bold_transaction_id, reference, status } = req.query;
+    const { reference, payment_link } = req.query;
     let idPedido = '';
+    let pago = null;
 
+    // Buscamos el pago en la BD
     if (reference) {
-      const pago = await PagoModel.obtenerPorExternalReference(reference);
-      
-      if (pago) {
-        idPedido = pago.id_pedido; // Guardamos el ID para redirigir al frontend
+      pago = await PagoModel.obtenerPorExternalReference(reference);
+    }
+    if (!pago && payment_link) {
+      pago = await PagoModel.obtenerPorBoldReference(payment_link);
+    }
 
-        // Solo actualizamos si el pago sigue pendiente
-        if (pago.estado === 'Pendiente') {
-          // Si Bold no envía el ID de transacción o envía status de rechazo, fue un pago fallido
-          const pagoFallido = status === 'rejected' || status === 'failed' || !bold_transaction_id;
+    if (pago) {
+      idPedido = pago.id_pedido;
 
-          if (pagoFallido) {
+      // Si el pago sigue pendiente, le preguntamos a Bold qué pasó
+      if (pago.estado === 'Pendiente' && pago.bold_reference) {
+        try {
+          const response = await boldClient.get(`/online/link/v1/${pago.bold_reference}`);
+          const estadoReal = response.data?.payload?.status || response.data?.status;
+
+          console.log(`Bold dice que el pago está: ${estadoReal}`);
+
+          // Si Bold dice que NO se pagó, lo rechazamos
+          if (estadoReal !== 'PAID' && estadoReal !== 'APPROVED') {
             await PagoModel.rechazarPago(pago.id_pago);
-            console.log(`Pago ${pago.id_pago} marcado como RECHAZADO`);
+            console.log(`Pago ${pago.id_pago} RECHAZADO`);
           } else {
-            if (bold_transaction_id && !pago.bold_payment_id) {
-              await pago.update({ bold_payment_id: bold_transaction_id });
-            }
             await PagoModel.confirmarPago(pago.id_pago);
             console.log(`Pago ${pago.id_pago} CONFIRMADO`);
           }
+        } catch (error) {
+          // Si Bold falla, lo rechazamos por seguridad
+          await PagoModel.rechazarPago(pago.id_pago);
         }
       }
     }
 
-    // Lo devolvemos al Frontend a la pantalla de pagos del pedido
+    // Devolvemos al usuario a la pantalla de pagos
     const redirectUrl = idPedido 
       ? `${FRONTEND_URL}/cliente/pagos/${idPedido}` 
       : `${FRONTEND_URL}/cliente/mis-pedidos`;
@@ -305,7 +316,7 @@ export const callbackBold = async (req, res) => {
     return res.redirect(redirectUrl);
 
   } catch (error) {
-    console.error('Error en callback de Bold:', error);
+    console.error('Error en callback:', error);
     return res.redirect(`${FRONTEND_URL}/cliente/mis-pedidos`);
   }
 };
