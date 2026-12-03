@@ -301,14 +301,12 @@ export const callbackBold = async (req, res) => {
 export const webhookBold = async (req, res) => {
   try {
     console.log('WEBHOOK HIT', new Date().toISOString());
-    console.log('content-type:', sanitizeLog(req.headers['content-type']));
-    console.log('content-length:', sanitizeLog(req.headers['content-length']));
-    console.log('user-agent:', sanitizeLog(req.headers['user-agent']));
     console.log('body:', sanitizeLog(JSON.stringify(req.body)));
 
     const { type, data } = req.body || {};
 
-    if (type !== 'SALE_APPROVED') {
+    const EVENTOS_MANEJADOS = ['SALE_APPROVED', 'SALE_REJECTED'];
+    if (!EVENTOS_MANEJADOS.includes(type)) {
       console.log('Webhook ignorado, type =', sanitizeLog(type));
       return res.status(200).json({ received: true });
     }
@@ -329,7 +327,8 @@ export const webhookBold = async (req, res) => {
       return res.status(200).json({ received: true });
     }
 
-    if (pago.estado === 'Confirmado') {
+    // Si ya está en un estado final, no tocar
+    if (pago.estado === 'Confirmado' || pago.estado === 'Rechazado') {
       return res.status(200).json({ received: true });
     }
 
@@ -337,8 +336,13 @@ export const webhookBold = async (req, res) => {
       await pago.update({ bold_payment_id: paymentId });
     }
 
-    await PagoModel.confirmarPago(pago.id_pago);
-    console.log(`Webhook: pago ${pago.id_pago} confirmado (reference=${sanitizeLog(reference)})`);
+    if (type === 'SALE_APPROVED') {
+      await PagoModel.confirmarPago(pago.id_pago);
+      console.log(`Webhook: pago ${pago.id_pago} confirmado`);
+    } else if (type === 'SALE_REJECTED') {
+      await PagoModel.rechazarPago(pago.id_pago);
+      console.log(`Webhook: pago ${pago.id_pago} rechazado`);
+    }
 
     return res.status(200).json({ received: true });
   } catch (error) {
